@@ -1,0 +1,1 @@
+"""Synthetic degraded manuscript generation."""

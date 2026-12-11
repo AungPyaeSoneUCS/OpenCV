@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+data/synthetic/sample_*/
+data/outputs/
+data/raw/*.jpg
+data/raw/*.jpeg
+data/raw/*.png
+data/raw/*.tif
+data/raw/*.tiff
+assets/fonts/*.ttf
+assets/fonts/*.otf
+assets/fonts/*.ttc
+!assets/fonts/README.md

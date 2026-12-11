@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "myanmar-manuscript-cv"
+version = "1.0.0"
+description = "Hybrid OpenCV restoration and stacked-character segmentation for degraded Myanmar historical manuscripts"
+requires-python = ">=3.10"
+dependencies = [
+  "opencv-python>=4.10,<6.0",
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "scikit-image>=0.22",
+  "Pillow>=10.0",
+  "matplotlib>=3.8",
+  "pandas>=2.0",
+  "streamlit>=1.33",
+  "PyYAML>=6.0",
+  "tqdm>=4.66",
+  "uharfbuzz>=0.37",
+  "freetype-py>=2.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+include = ["src*", "app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,338 @@
+# =============================================================================
+# Hybrid OpenCV-Based Image Restoration and Stacked-Character Segmentation
+# for Degraded Myanmar Historical Manuscripts
+# -----------------------------------------------------------------------------
+# Every image-processing stage reads its parameters from this file. Change a
+# value and re-run the CLI or Streamlit app; no code changes are required.
+# =============================================================================
+
+project:
+  name: "myanmar-manuscript-cv"
+  seed: 42
+  # Primary Myanmar Unicode font. Place Pyidaungsu-Regular.ttf here.
+  font_path: "assets/fonts/Pyidaungsu-Regular.ttf"
+  font_download_url: "https://github.com/google/fonts/raw/main/ofl/pyidaungsu/Pyidaungsu-Regular.ttf"
+  font_fallback_paths:
+    - "assets/fonts/Pyidaungsu.ttf"
+    - "assets/fonts/NotoSansMyanmar-Regular.ttf"
+    - "%WINDIR%/Fonts/Pyidaungsu.ttf"
+    - "%WINDIR%/Fonts/Pyidaungsu-2.5.3_Regular.ttf"
+    - "%WINDIR%/Fonts/NotoSansMyanmar-Regular.ttf"
+    - "%WINDIR%/Fonts/mmrtext.ttf"
+    - "/usr/share/fonts/truetype/noto/NotoSansMyanmar-Regular.ttf"
+    - "/usr/share/fonts/truetype/padauk/Padauk-Regular.ttf"
+    - "/System/Library/Fonts/Supplemental/NotoSansMyanmar.ttc"
+
+synthetic:
+  seed: 42
+  page:
+    width: 1800
+    height: 1250
+    margin_left: 140
+    margin_right: 140
+    margin_top: 100
+    font_size: 46
+    line_spacing: 150
+    token_gap: 14
+    line_jitter: 5
+    token_jitter: 2
+    paper_rgb: [232, 216, 176]
+    ink_rgb: [38, 31, 25]
+  zones:
+    # Offsets are fractions of the font size, relative to the text baseline.
+    core_top_offset: -0.44
+    core_bottom_offset: 0.10
+  text:
+    # Spaces separate the synthetic ground-truth syllable clusters. Each token
+    # is shaped independently with HarfBuzz, preserving Myanmar Pat-sint and
+    # medial-vowel behaviour while yielding exact per-cluster bounding boxes.
+    lines:
+      - ["မြန်", "မာ", "ရှေး", "ဟောင်း", "စာ", "ပေ", "လက်", "ရာ", "များ", "ဖြစ်", "သည်"]
+      - ["က္က", "မ္မ", "န္တ", "ပ္ပ", "တ္တ", "သ္သ", "စ", "သည့်", "ပစ္စည်း"]
+      - ["သင်္ချာ", "ပညာ", "နှင့်", "ဗေဒင်", "ကျမ်း", "များ", "ကို", "လေ့", "လာ"]
+      - ["ပုဂံ", "ခေတ်", "ပုရ", "ပိုက်", "စာ", "မျက်", "နှာ", "များ", "တွင်"]
+      - ["ရွှေ", "စာ", "ရေး", "ကမ္ပည်း", "ကျောက်", "စာ", "လက်", "ရာ", "များ"]
+      - ["အနု", "ပညာ", "ယဉ်", "ကျေး", "မှု", "အမွေ", "အနှစ်", "များ", "တည်", "ရှိ"]
+      - ["ကိ", "ကီ", "ကွ", "ကှ", "ခြ", "ငြ", "ပြ", "သင်္ချာ", "ဖတ်", "ရန်"]
+  degradation:
+    illumination:
+      enabled: true
+      strength: 0.28
+      field_sigma: 110
+      horizontal_gradient: 0.16
+      vignette: 0.12
+    yellowing:
+      enabled: true
+      strength: 0.30
+      edge_darkening: 0.18
+    palm_grain:
+      enabled: true
+      amplitude: 6.0
+      frequency_min: 0.06
+      frequency_max: 0.22
+      noise_sigma: 2.0
+    faded_ink:
+      enabled: true
+      strength: 0.42
+      absorption_blur: 0.55
+    bleed_through:
+      enabled: true
+      strength: 0.13
+      offset_x: 7
+      offset_y: 3
+      blur_sigma: 1.4
+    stains:
+      enabled: true
+      count: 3
+      min_sigma: 35
+      max_sigma: 110
+      max_alpha: 0.20
+      colors: [[116, 84, 45], [82, 101, 64], [97, 64, 40]]
+    physical_damage:
+      enabled: true
+      insect_holes: 4
+      hole_min_radius: 5
+      hole_max_radius: 17
+      tears: 2
+      tear_width: 3
+      tear_brightness: 245
+      salt_pepper_probability: 0.0018
+      blur_sigma: 0.35
+    skew:
+      enabled: true
+      min_angle: -8.0
+      max_angle: 8.0
+      border_mode: "constant"
+    save_masks: true
+
+restoration:
+  grayscale: true
+  illumination:
+    enabled: true
+    method: "morphological"       # morphological | gaussian | retinex
+    kernel_size: 61
+    gaussian_sigma: 38.0
+    retinex_sigma: 38.0
+    preserve_mean: false
+    background_target: 235.0      # whiten estimated paper to a light tone
+    clahe:
+      enabled: false              # optional; amplifies noise on faded ink
+      clip_limit: 2.2
+      tile_grid_size: [8, 8]
+  inpainting:
+    enabled: true
+    method: "telea"               # telea | ns
+    radius: 4
+    detection:
+      background_kernel: 31
+      background_sigma: 25.0
+      # Dark physical damage (insect holes): thick, high-contrast blobs. Text is
+      # high-contrast too, but thin, so dark_min_thickness separates the two.
+      dark_delta: 90
+      dark_min_thickness: 6.5       # max inscribed radius (px)
+      dark_min_contrast: 145.0      # mean background-minus-gray inside blob
+      # Bright physical damage (tears): high-contrast bright streaks.
+      bright_delta: 30
+      bright_min_area: 18
+      bright_min_contrast: 30.0
+      bright_min_solidity: 0.20
+      bright_max_aspect_ratio: 20.0
+      bright_min_fill_ratio: 0.08
+      # Broad low-contrast stains are reported for diagnostics only; they are
+      # not inpainted by default because that would erase ink lying on them.
+      stain_delta: 13
+      stain_min_area: 500
+      stain_min_area_ratio: 0.006
+      stain_min_solidity: 0.30
+      stain_max_aspect_ratio: 8.0
+      stain_min_fill_ratio: 0.10
+      report_stains: true
+      include_stains: false
+      min_area: 60
+      max_area_ratio: 0.05
+      min_solidity: 0.40
+      min_fill_ratio: 0.30
+      max_aspect_ratio: 6.0
+      opening_kernel: 3
+      dilate_kernel: 5
+  deskew:
+    enabled: true
+    method: "hybrid"              # hybrid | hough | projection
+    max_angle: 8.0
+    hough:
+      canny_low: 50
+      canny_high: 150
+      threshold: 70
+      min_line_length_ratio: 0.22
+      max_line_gap: 18
+      min_lines: 4
+    projection:
+      coarse_step: 0.5
+      fine_step: 0.1
+      downsample_max_width: 1200
+    border_mode: "replicate"      # replicate | constant
+    border_value: 245
+  binarization:
+    enabled: true
+    method: "sauvola"             # sauvola | niblack | wolf | otsu
+    sauvola:
+      window_size: 41
+      k: 0.22
+      r: 128.0
+    niblack:
+      window_size: 41
+      k: -0.15
+    wolf:
+      window_size: 41
+      k: 0.30
+      r: 128.0
+    otsu:
+      blur_size: 3
+      invert: false
+    cleanup:
+      enabled: true
+      min_area: 5
+      max_aspect_ratio: 60.0
+      median_size: 0
+      preserve_small_marks: true
+  export_intermediates: true
+
+segmentation:
+  # Stage switches used by the ablation runner.
+  cleanup:
+    enabled: true
+    min_area: 8
+    max_aspect_ratio: 25.0
+    border_margin: 1
+    border_thin_size: 12
+    border_min_fill_ratio: 0.12
+  line:
+    enabled: true
+    smoothing: "savitzky_golay"    # savitzky_golay | gaussian
+    savgol_window: 21
+    savgol_poly: 3
+    gaussian_sigma: 2.0
+    threshold_ratio: 0.055
+    min_line_height_ratio: 0.012
+    max_line_height_ratio: 0.32
+    min_gap: 3
+    # Myanmar upper marks are sparse and separated from the dense core by a
+    # 2-4 row gap, so merge small gaps to keep one band per text line.
+    merge_gap: 4
+    pad: 2
+  zones:
+    enabled: true
+    core_expansion: 0.55          # expand from row-density peak while >= ratio
+    min_core_ratio: 0.18
+    max_core_ratio: 0.62
+    upper_min_ratio: 0.10
+    lower_min_ratio: 0.11
+  components:
+    enabled: true
+    min_area: 5
+    max_area_ratio: 0.20
+    min_width: 1
+    min_height: 1
+    horizontal_split:
+      enabled: true
+      width_factor: 2.20
+      height_factor: 1.10
+      min_part_width_ratio: 0.22
+      valley_percentile: 28
+      max_splits: 2
+      cut_width: 1
+      min_part_area: 12
+      concavity_weight: 0.25
+  patsint:
+    enabled: true
+    sensitivity: 0.30             # 0 = conservative, 1 = aggressive
+    height_factor: 1.35
+    aspect_ratio: 1.45
+    transition_band_ratio: 0.16
+    min_lower_ink_ratio: 0.10
+    min_part_area: 8
+    erosion_kernel: 2
+    # The lower part must look like a consonant, not a vowel mark/serif.
+    lower_min_height_ratio: 0.50
+    lower_min_width_ratio: 0.45
+    lower_min_area_ratio: 0.30
+  clustering:
+    enabled: true
+    attach_distance_ratio: 0.30
+    horizontal_overlap_ratio: 0.18
+    max_cluster_width_ratio: 0.28
+
+evaluation:
+  iou_thresholds: [0.50, 0.75]
+  over_segmentation_iou: 0.30
+  under_segmentation_iou: 0.30
+  pseudo_fm_tolerance: 2
+  drd_window: 5
+  target_geometry: "auto"        # auto | canonical | degraded
+  variants:
+    - name: "baseline_otsu"
+      label: "Raw + Otsu + CCA"
+      restoration:
+        illumination:
+          enabled: false
+        inpainting:
+          enabled: false
+        deskew:
+          enabled: false
+        binarization:
+          method: "otsu"
+          cleanup:
+            enabled: true
+      segmentation:
+        patsint:
+          enabled: false
+        components:
+          horizontal_split:
+            enabled: false
+    - name: "baseline_sauvola"
+      label: "Raw + Sauvola + CCA"
+      restoration:
+        illumination:
+          enabled: false
+        inpainting:
+          enabled: false
+        deskew:
+          enabled: false
+        binarization:
+          method: "sauvola"
+          cleanup:
+            enabled: true
+      segmentation:
+        patsint:
+          enabled: false
+        components:
+          horizontal_split:
+            enabled: false
+    - name: "proposed_hybrid"
+      label: "Proposed Hybrid (full restoration + 3-zone + Pat-sint)"
+      restoration:
+        illumination:
+          enabled: true
+        inpainting:
+          enabled: true
+        deskew:
+          enabled: true
+        binarization:
+          method: "sauvola"
+          cleanup:
+            enabled: true
+      segmentation:
+        patsint:
+          enabled: true
+        components:
+          horizontal_split:
+            enabled: true
+
+app:
+  title: "Myanmar Manuscript Restoration & Stacked-Character Segmentation"
+  default_sample_limit: 20
+  max_upload_mb: 25
+  glyph_grid_columns: 8
+
+logging:
+  level: "INFO"
